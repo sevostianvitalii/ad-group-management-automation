@@ -36,11 +36,18 @@ $ErrorActionPreference = "Stop"
 
 # Import required modules
 $modulePath = Join-Path $PSScriptRoot "modules"
+Import-Module (Join-Path $modulePath "SecurityHelpers.psm1") -Force
 Import-Module (Join-Path $modulePath "Validator.psm1") -Force
 Import-Module (Join-Path $modulePath "AuditLogger.psm1") -Force
 Import-Module (Join-Path $modulePath "JiraClient.psm1") -Force
 Import-Module (Join-Path $modulePath "ADOperations.psm1") -Force
 Import-Module (Join-Path $modulePath "AzureADOperations.psm1") -Force
+
+# Enable secure TLS
+Enable-SecureTLS
+
+# Check execution policy
+Test-ExecutionPolicy | Out-Null
 
 # Script version
 $SCRIPT_VERSION = "1.0.0"
@@ -323,8 +330,16 @@ try {
     
     # Connect to Azure AD if needed
     Write-Host "Connecting to Azure AD..." -ForegroundColor Gray
-    $azureConnection = Connect-AzureAD -TenantId $config.Domains.Azure.TenantId
-    Write-Host "Connected to Azure AD`n" -ForegroundColor Green
+    $requiredScopes = @('Group.ReadWrite.All', 'Directory.ReadWrite.All')
+    $azureConnection = Connect-AzureAD -TenantId $config.Domains.Azure.TenantId -Scopes $requiredScopes
+    
+    # Verify Azure AD scopes
+    $scopeCheck = Test-AzureADScopes -RequiredScopes $requiredScopes
+    if (-not $scopeCheck.IsValid) {
+        throw $scopeCheck.ErrorMessage
+    }
+    
+    Write-Host "Connected to Azure AD with required permissions`n" -ForegroundColor Green
     
     # Determine tickets to process
     if ($Mode -eq 'Manual' -or $Mode -eq 'Test') {
@@ -376,6 +391,9 @@ try {
             $summary.Success++
             
             if (-not $isDryRun) {
+                # Rate limit Jira API calls
+                Invoke-RateLimitCheck -CallerId 'Jira'
+                
                 # Update Jira ticket
                 Update-JiraTicket -Connection $jiraConnection `
                     -TicketId $ticketData.TicketId `
@@ -387,10 +405,16 @@ try {
             $summary.Failed++
             
             if (-not $isDryRun) {
-                # Update Jira ticket with error
+                # Rate limit Jira API calls
+                Invoke-RateLimitCheck -CallerId 'Jira'
+                
+                # Sanitize error message before posting to Jira
+                $safeError = Get-SafeErrorMessage -ErrorMessage $result.Message
+                
+                # Update Jira ticket with sanitized error
                 Update-JiraTicket -Connection $jiraConnection `
                     -TicketId $ticketData.TicketId `
-                    -Comment "Automation failed: $($result.Message)" `
+                    -Comment "Automation failed: $safeError" `
                     -AutomationStatus "Failed"
             }
         }

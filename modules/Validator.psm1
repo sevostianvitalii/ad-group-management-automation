@@ -8,7 +8,7 @@
 # Import required modules for YAML parsing
 function Import-YamlConfig {
     param(
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$ConfigPath
     )
     
@@ -27,7 +27,8 @@ function ConvertFrom-Yaml {
     if (Get-Module -ListAvailable -Name powershell-yaml) {
         Import-Module powershell-yaml
         return ConvertFrom-Yaml $Yaml
-    } else {
+    }
+    else {
         # Fallback: Convert YAML to hashtable manually (simplified)
         Write-Warning "PowerShell-Yaml module not found. Using simplified YAML parser."
         # For MVP, we'll use a simple parser
@@ -50,14 +51,14 @@ function ConvertFrom-Yaml {
 function Test-NamingConvention {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$GroupName,
         
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [ValidateSet('on_prem', 'azure')]
         [string]$Platform,
         
-        [Parameter(Mandatory=$false)]
+        [Parameter(Mandatory = $false)]
         [string]$NamingRulesPath = "./config/naming-rules.yaml"
     )
     
@@ -70,14 +71,14 @@ function Test-NamingConvention {
         # Validate length
         if ($GroupName.Length -lt $minLength) {
             return @{
-                IsValid = $false
+                IsValid      = $false
                 ErrorMessage = "Group name too short. Minimum length: $minLength characters."
             }
         }
         
         if ($GroupName.Length -gt $maxLength) {
             return @{
-                IsValid = $false
+                IsValid      = $false
                 ErrorMessage = "Group name too long. Maximum length: $maxLength characters."
             }
         }
@@ -85,19 +86,20 @@ function Test-NamingConvention {
         # Validate allowed characters
         if ($GroupName -notmatch $allowedCharsPattern) {
             return @{
-                IsValid = $false
+                IsValid      = $false
                 ErrorMessage = "Group name contains invalid characters. Allowed: A-Z, a-z, 0-9, -, _"
             }
         }
         
         return @{
-            IsValid = $true
+            IsValid      = $true
             ErrorMessage = ""
         }
         
-    } catch {
+    }
+    catch {
         return @{
-            IsValid = $false
+            IsValid      = $false
             ErrorMessage = "Validation error: $($_.Exception.Message)"
         }
     }
@@ -119,14 +121,14 @@ function Test-NamingConvention {
 function Get-GeneratedGroupName {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$BaseName,
         
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [ValidateSet('on_prem', 'azure')]
         [string]$Platform,
         
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$GroupType
     )
     
@@ -157,7 +159,7 @@ function Get-GeneratedGroupName {
 function Test-TicketData {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [hashtable]$TicketData
     )
     
@@ -179,7 +181,8 @@ function Test-TicketData {
         if (-not $TicketData.ContainsKey('ADGroupScope') -or [string]::IsNullOrWhiteSpace($TicketData['ADGroupScope'])) {
             $missingFields += 'ADGroupScope'
         }
-    } elseif ($TicketData['Domain'] -eq 'azure') {
+    }
+    elseif ($TicketData['Domain'] -eq 'azure') {
         # Azure requires AzureGroupType
         if (-not $TicketData.ContainsKey('AzureGroupType') -or [string]::IsNullOrWhiteSpace($TicketData['AzureGroupType'])) {
             $missingFields += 'AzureGroupType'
@@ -197,7 +200,7 @@ function Test-TicketData {
     }
     
     return @{
-        IsValid = ($missingFields.Count -eq 0)
+        IsValid       = ($missingFields.Count -eq 0)
         MissingFields = $missingFields
     }
 }
@@ -215,27 +218,76 @@ function Test-TicketData {
 function ConvertFrom-BatchData {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [string]$BatchData,
         
-        [Parameter(Mandatory=$true)]
+        [Parameter(Mandatory = $true)]
         [ValidateSet('CSV', 'JSON')]
-        [string]$Format
+        [string]$Format,
+        
+        [Parameter(Mandatory = $false)]
+        [int]$MaxSize = 1048576,  # 1MB default
+        
+        [Parameter(Mandatory = $false)]
+        [int]$MaxCount = 100  # Max 100 groups
     )
     
     try {
+        # Validate batch size limits
+        $sizeCheck = Test-BatchSizeLimits -BatchData $BatchData -MaxSize $MaxSize -MaxCount $MaxCount
+        if (-not $sizeCheck.IsValid) {
+            throw $sizeCheck.ErrorMessage
+        }
         if ($Format -eq 'JSON') {
             # Parse JSON
-            $groups = ConvertFrom-Json $BatchData
+            $groups = ConvertFrom-Json $BatchData -ErrorAction Stop
+            
+            # Validate structure
+            if (-not $groups -or $groups.Count -eq 0) {
+                throw "JSON data is empty or invalid"
+            }
+            
+            # Validate count
+            if ($groups.Count -gt $MaxCount) {
+                throw "Batch contains $($groups.Count) groups, maximum is $MaxCount"
+            }
+            
+            # Validate each group has minimum required fields
+            for ($i = 0; $i -lt $groups.Count; $i++) {
+                $group = $groups[$i]
+                if (-not $group.PSObject.Properties['name'] -and -not $group.PSObject.Properties['GroupName']) {
+                    throw "Group at index $i missing required 'name' or 'GroupName' field"
+                }
+            }
+            
             return $groups
             
-        } elseif ($Format -eq 'CSV') {
+        }
+        elseif ($Format -eq 'CSV') {
             # Parse CSV
-            $csvData = $BatchData | ConvertFrom-Csv
+            $csvData = $BatchData | ConvertFrom-Csv -ErrorAction Stop
+            
+            # Validate structure
+            if (-not $csvData -or $csvData.Count -eq 0) {
+                throw "CSV data is empty or invalid"
+            }
+            
+            # Validate count
+            if ($csvData.Count -gt $MaxCount) {
+                throw "Batch contains $($csvData.Count) groups, maximum is $MaxCount"
+            }
+            
+            # Check for required column
+            $firstGroup = $csvData[0]
+            if (-not $firstGroup.PSObject.Properties['GroupName'] -and -not $firstGroup.PSObject.Properties['name']) {
+                throw "CSV missing required 'GroupName' or 'name' column"
+            }
+            
             return $csvData
         }
         
-    } catch {
+    }
+    catch {
         throw "Failed to parse batch data: $($_.Exception.Message)"
     }
 }

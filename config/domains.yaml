@@ -1,0 +1,40 @@
+# Configuration: On-Premises AD Domains and Azure AD
+
+on_prem_domains:
+  - id: domain1
+    name: "Production Domain"
+    fqdn: "prod.example.com"
+    type: "ActiveDirectory"
+    port: 389
+    use_ssl: true
+    
+  - id: domain2
+    name: "Development Domain"
+    fqdn: "dev.example.com"
+    type: "ActiveDirectory"
+    port: 389
+    use_ssl: true
+    
+  - id: domain3
+    name: "Test Domain"
+    fqdn: "test.example.com"
+    type: "ActiveDirectory"
+    port: 389
+    use_ssl: true
+    
+  - id: domain4
+    name: "UAT Domain"
+    fqdn: "uat.example.com"
+    type: "ActiveDirectory"
+    port: 389
+    use_ssl: true
+
+azure:
+  - id: azure
+    name: "Azure AD (Entra ID)"
+    tenant_id: "YOUR-TENANT-ID-HERE"
+    type: "AzureAD"
+    # Required Microsoft Graph API scopes for group management
+    scopes: 
+      - "Group.ReadWrite.All"
+      - "Directory.ReadWrite.All"

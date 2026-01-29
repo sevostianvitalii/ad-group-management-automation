@@ -1,0 +1,41 @@
+# General Application Settings
+
+jira:
+  base_url: "https://yourcompany.atlassian.net"
+  # Jira API token should be set as environment variable: $env:JIRA_API_TOKEN
+  api_token_env: "JIRA_API_TOKEN"
+  # JQL query to fetch approved tickets for automation
+  jql_query: 'project = IADM AND status = "Approved" AND labels = "ad-automation" AND "Automation Status" != "Processed"'
+  # Update ticket status after processing
+  completed_status: "Processed"
+  failed_status: "Failed"
+
+logging:
+  # Path for audit logs (relative or absolute)
+  audit_log_path: "./logs"
+  # Retention period in days (365 = 1 year for compliance)
+  retention_days: 365
+  # Log format: text (plain text, tab-delimited)
+  log_format: "text"
+  # Log level: INFO, DEBUG, WARN, ERROR
+  log_level: "INFO"
+
+behavior:
+  # Default dry run mode (true = test mode, no actual changes)
+  dry_run_default: false
+  # Prompt for confirmation before delete operations
+  prompt_before_delete: true
+  # Maximum tickets to process in one run
+  max_tickets_per_run: 50
+  # Continue processing on errors (partial completion)
+  continue_on_error: true
+  # Retry failed AD connections
+  retry_on_connection_error: false
+  max_retries: 3
+
+# Performance settings
+performance:
+  # Batch operation processing delay (milliseconds)
+  batch_delay_ms: 100
+  # Maximum concurrent operations
+  max_concurrent: 5

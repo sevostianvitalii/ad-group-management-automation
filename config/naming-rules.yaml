@@ -1,0 +1,47 @@
+# Naming Convention Rules
+
+naming_convention:
+  # On-Premises Active Directory Naming Rules
+  on_prem:
+    prefix:
+      default: "APP"
+      # Add custom prefixes based on application code if needed
+      # custom_map:
+      #   SAP: "SAP"
+      #   HR: "HR"
+    
+    suffix:
+      security_group: "SEC"
+      distribution_list: "DL"
+      default: "GRP"
+    
+    validation:
+      min_length: 5
+      max_length: 64
+      allowed_chars: "A-Za-z0-9-_"
+      case_format: "preserve"  # Options: preserve, upper, lower
+      
+  # Azure AD (Entra ID) Naming Rules
+  azure:
+    prefix:
+      default: "AZ"
+      # Custom prefixes for Azure groups
+      # custom_map:
+      #   O365: "O365"
+      #   TEAMS: "TEAMS"
+    
+    suffix:
+      security_group: "SEC"
+      m365_group: "M365"
+      distribution_list: "DL"
+      default: "GRP"
+    
+    validation:
+      min_length: 5
+      max_length: 64
+      allowed_chars: "A-Za-z0-9-_"
+      case_format: "preserve"
+
+# Group Name Format: {prefix}-{name}-{suffix}
+# Example (On-Prem): APP-ProjectAlpha-SEC
+# Example (Azure): AZ-ProjectAlpha-M365

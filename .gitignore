@@ -1,0 +1,26 @@
+# Logs directory
+logs/
+
+# Environment variables
+.env
+*.env.local
+
+# PowerShell specific
+*.ps1xml
+*.clixml
+
+# IDE specific
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS specific
+.DS_Store
+Thumbs.db
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+~$*
